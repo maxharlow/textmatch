@@ -624,6 +624,8 @@ This uses Python multiprocessing, which requires you wrap your code in an if sta
 
 Blocking is the approach of performing multiple matches, with subsequent matches only applying to the subset of matches resulting from the previous match. This can make matches both quicker and more precise. This is an advanced topic, and can be ignored if you are happy with the quality of matches and are dealing with smaller datasets.
 
+Multiple fields within a single block are all compared using the same method, ignores, and threshold. Blocking is useful when you want to apply different matching strategies at each stage – for example, an exact match on surname followed by a fuzzy match on forename. It can also improve performance on larger datasets by using a cheap first block to narrow down candidates before running an expensive compared method.
+
 In a 'regular' match, you are really just matching using a single block. Each block is defined by: a list of fields for each dataset, a list of ignores, a method, and a threshold. To perform a blocked match, provide multiple dictionaries in the `match` list. Each dictionary corresponds to one block.
 
 <details>
