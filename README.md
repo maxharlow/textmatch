@@ -802,8 +802,9 @@ Other libraries
 
 ### Python
 
-* [RecordLinkage](https://github.com/J535D165/recordlinkage)
 * [Splink](https://github.com/moj-analytical-services/splink)
+* [RapidFuzz](https://github.com/maxbachmann/RapidFuzz)
+* [RecordLinkage](https://github.com/J535D165/recordlinkage)
 * [DeezyMatch](https://github.com/Living-with-machines/DeezyMatch)
 * [Dedupe](https://github.com/dedupeio/dedupe)
 * [DeepMatcher](https://github.com/anhaidgroup/deepmatcher)
@@ -814,8 +815,6 @@ Other libraries
 * [PyEntityMatching](https://github.com/anhaidgroup/py_entitymatching)
 * [TextPack](https://github.com/lukewhyte/textpack)
 * [String2String](https://github.com/stanfordnlp/string2string)
-* [RapidFuzz](https://github.com/maxbachmann/RapidFuzz)
-* [TheFuzz](https://github.com/seatgeek/thefuzz)
 
 ### R
 
