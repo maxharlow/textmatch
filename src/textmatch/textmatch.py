@@ -105,7 +105,7 @@ def run(source1: Source,
             if method not in meta: raise Exception(f'{method}: method does not exist')
             plan_method = meta[method]['name'] + (f' {threshold}' if meta[method]['thresholded'] else '')
             plan_ignore = ' – ignoring ' + ', '.join(ignoreset) if len(ignoreset) > 0 else ''
-            plan_fields = ', '.join(f'"{a}" × "{b}"' for a, b in zip(fieldmap1.keys(), fieldmap2.keys()))
+            plan_fields = ', '.join(f'["{a}" × "{b}"]' for a, b in zip(fieldmap1.keys(), fieldmap2.keys()))
             alert(f'{plan_index}{plan_method} match{plan_ignore}: {plan_fields}')
     matches = match(data1, data2, blocks, progress, alert)
     outputs = supplement(join, data1, data2, matches)
