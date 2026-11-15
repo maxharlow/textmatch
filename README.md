@@ -628,7 +628,7 @@ Multiple fields within a single block are all compared using the same method, ig
 
 To perform a blocked match, provide multiple dictionaries in the `match` list. Each dictionary corresponds to one block.
 
-If you want to match multiple fields with the same method, ignores, and threshold, you'll get better performance by putting each field in its own block. So when should you use multiple fields in a single block? Firstly, when you're matching smaller datasets where you'll save a little typing and there will be little difference in performance. The other situation is when you're using a method that considers the relative value of multiple fields at the same time, such as Bilenko.
+If you want to match multiple fields with the same method, ignores, and threshold, you'll get better performance by putting each field in its own block. So when should you use multiple fields in a single block? Firstly, when you're matching smaller datasets where you'll save a little typing and there will be no meaningful difference in performance. The other situation is when your matching process considers the relative value of multiple fields at the same time, either because you are using Bilenko (above), or because you've specified a [combiner](#combiners).
 
 <details>
   <summary>Example</summary>
@@ -671,6 +671,136 @@ If you want to match multiple fields with the same method, ignores, and threshol
   | name            | Person Name      | degree    |
   |-----------------|------------------|-----------|
   | Tim Berners-Lee | Time BERNERS-LEE | 0.75; 1.0 |
+</details>
+
+### Combiners
+
+When you match on multiple fields in a single block, each field is compared separately and the scores are combined. To specify how they are combined, set the `combiner` option in your match block.
+
+**`minimum`** is the default. It takes the lowest score across all fields. A match is only as strong as its weakest field, meaning every field must independently be a good match. This is equivalent to running each field as its own separate block.
+
+<details>
+  <summary>Example</summary>
+
+  **`data1`**:
+  | name              | location   |
+  |-------------------|------------|
+  | David Livingstone | Blantyre   |
+  | Charles Darwin    | Shrewsbury |
+
+  **`data2`**:
+  | name           | location |
+  |----------------|----------|
+  | D. Livingstone | Blantyre |
+  | Charles Darwin | Downe    |
+
+  ```python
+  textmatch.run(
+    data1,
+    data2,
+    matching=[
+      {
+        'fields': [
+          {'1': 'name', '2': 'name'},
+          {'1': 'location', '2': 'location'}
+        ],
+        'method': 'ratcliff-obershelp'
+      }
+    ],
+    output=['1*', '2*', 'degree']
+  )
+  ```
+
+  David Livingstone matches because both the name and location pass. Charles Darwin does not because while the name matches perfectly, the location is completely different:
+
+  | name_1            | location_1 | name_2         | location_2 | degree     |
+  |-------------------|------------|----------------|------------|------------|
+  | David Livingstone | Blantyre   | D. Livingstone | Blantyre   | 0.83870965 |
+</details>
+
+**`mean`** takes the average score across all fields. This allows a strong match on one field to compensate for a weaker match on another.
+
+<details>
+  <summary>Example</summary>
+
+  **`data1`**:
+  | forename     | surname | location   |
+  |--------------|---------|------------|
+  | Charles      | Darwin  | Shrewsbury |
+  | Arthur Conan | Doyle   | Edinburgh  |
+
+  **`data2`**:
+  | forename | surname     | location |
+  |----------|-------------|----------|
+  | Charles  | Darwin      | Downe    |
+  | Arthur   | Conan Doyle | London   |
+
+  ```python
+  textmatch.run(
+    data1,
+    data2,
+    matching=[
+      {
+        'fields': [
+          {'1': 'forename', '2': 'forename'},
+          {'1': 'surname', '2': 'surname'},
+          {'1': 'location', '2': 'location'}
+        ],
+        'method': 'ratcliff-obershelp',
+        'combiner': 'mean'
+      }
+    ],
+    output=['1*', '2*', 'degree']
+  )
+  ```
+
+  Taking the average allows Charles Darwin's identical name to compensate for the different location. Arthur Conan Doyle is rejected because the middle name shift across columns and the different location drag the average down:
+
+  | forename_1 | surname_1 | location_1 | forename_2 | surname_2 | location_2 | degree     |
+  |------------|-----------|------------|------------|-----------|------------|------------|
+  | Charles    | Darwin    | Shrewsbury | Charles    | Darwin    | Downe      | 0.71111107 |
+</details>
+
+**`merge`** joins the field values into a single string, separated by spaces, and compares that. It is useful when data is split inconsistently across fields in different datasets -- for example, if one dataset has a forename and surname column while another has a single name column, or when values are transposed across columns (such as swapped first and last names), as it allows the matching method to find matches that cross field boundaries.
+
+<details>
+  <summary>Example</summary>
+
+  **`data1`**:
+  | forename     | surname |
+  |--------------|---------|
+  | Arthur Conan | Doyle   |
+  | Marie        | Curie   |
+
+  **`data2`**:
+  | name                           |
+  |--------------------------------|
+  | Sir Arthur Conan Doyle         |
+  | Maria Salomea Skłodowska-Curie |
+
+  ```python
+  textmatch.run(
+    data1,
+    data2,
+    matching=[
+      {
+        'fields': [
+          {'1': 'forename', '2': 'name'},
+          {'1': 'surname', '2': 'name'}
+        ],
+        'method': 'ratcliff-obershelp',
+        'combiner': 'merge'
+      }
+    ],
+    output=['1*', '2*', 'degree']
+  )
+  ```
+
+  Merging the fields into a single string allows a match for Arthur Conan Doyle to be found across separate columns:
+
+  | forename     | surname | name                   | degree |
+  |--------------|---------|------------------------|--------|
+  | Arthur Conan | Doyle   | Sir Arthur Conan Doyle | 0.9    |
 </details>
 
 ### Outputs

@@ -29,6 +29,68 @@ def run(source1: Source,
     data1, columnmap1 = disambiguate(data1, 'data1')
     data2, columnmap2 = disambiguate(data2, 'data2')
     if matching is None: matching = [{}]
+    method_meta = {
+        'literal': {
+            'name': 'Literal',
+            'thresholded': False,
+            'combinable': False
+        },
+        'damerau-levenshtein': {
+            'name': 'Damerau-Levenshtein',
+            'thresholded': True,
+            'combinable': True
+        },
+        'ratcliff-obershelp': {
+            'name': 'Ratcliff-Obershelp',
+            'thresholded': True,
+            'combinable': True
+        },
+        'partial-ratcliff-obershelp': {
+            'name': 'Partial Ratcliff-Obershelp',
+            'thresholded': True,
+            'combinable': True
+        },
+        'tokenset-ratcliff-obershelp': {
+            'name': 'Tokenset Ratcliff-Obershelp',
+            'thresholded': True,
+            'combinable': True
+        },
+        'tokenset-partial-ratcliff-obershelp': {
+            'name': 'Tokenset Partial Ratcliff-Obershelp',
+            'thresholded': True,
+            'combinable': True
+        },
+        'jaro-winkler': {
+            'name': 'Jaro-Winkler',
+            'thresholded': True,
+            'combinable': True
+        },
+        'double-metaphone': {
+            'name': 'Double Metaphone',
+            'thresholded': False,
+            'combinable': False
+        },
+        'bilenko': {
+            'name': 'Bilenko',
+            'thresholded': True,
+            'combinable': False
+        }
+    }
+    method_meta.update({
+        'edit': method_meta['damerau-levenshtein'],
+        'phonetic': method_meta['double-metaphone']
+    })
+    combiner_meta = {
+        'minimum': {
+            'name': 'Minimum'
+        },
+        'mean': {
+            'name': 'Mean'
+        },
+        'merge': {
+            'name': 'Merge'
+        }
+    }
     blocks = []
     for i, matchblock in enumerate(matching):
         fields = matchblock.get('fields')
@@ -42,6 +104,7 @@ def run(source1: Source,
             fields1 = list(columnmap1.keys())
             fields2 = list(columnmap2.keys())
         method = matchblock.get('method', 'literal')
+        combiner = matchblock.get('combiner', 'minimum' if method_meta.get(method, {}).get('combinable', False) else None)
         ignores = matchblock.get('ignores', [])
         threshold = matchblock.get('threshold', 0.6)
         for field in fields1:
@@ -53,60 +116,24 @@ def run(source1: Source,
         if len(fields1) != len(fields2): raise Exception('both inputs must have the same number of fields specified')
         header1 = [columnmap1[field] for field in fields1]
         header2 = [columnmap2[field] for field in fields2]
-        fieldmap1 = {fields1[j]: header1[j] for j in range(len(fields1))}
-        fieldmap2 = {fields2[j]: header2[j] for j in range(len(fields2))}
-        blocks.append((i, fieldmap1, fieldmap2, ignores, method, threshold))
-    meta = {
-        'literal': {
-            'name': 'Literal',
-            'thresholded': False
-        },
-        'damerau-levenshtein': {
-            'name': 'Damerau-Levenshtein',
-            'thresholded': True
-        },
-        'ratcliff-obershelp': {
-            'name': 'Ratcliff-Obershelp',
-            'thresholded': True
-        },
-        'partial-ratcliff-obershelp': {
-            'name': 'Partial Ratcliff-Obershelp',
-            'thresholded': True
-        },
-        'tokenset-ratcliff-obershelp': {
-            'name': 'Tokenset Ratcliff-Obershelp',
-            'thresholded': True
-        },
-        'tokenset-partial-ratcliff-obershelp': {
-            'name': 'Tokenset Partial Ratcliff-Obershelp',
-            'thresholded': True
-        },
-        'jaro-winkler': {
-            'name': 'Jaro-Winkler',
-            'thresholded': True
-        },
-        'double-metaphone': {
-            'name': 'Double Metaphone',
-            'thresholded': False
-        },
-        'bilenko': {
-            'name': 'Bilenko',
-            'thresholded': True
-        }
-    }
-    meta.update({
-        'edit': meta['damerau-levenshtein'],
-        'phonetic': meta['double-metaphone']
-    })
-    if alert:
-        for block in blocks:
-            (index, fieldmap1, fieldmap2, ignoreset, method, threshold) = block
-            plan_index = f'({index + 1}) ' if len(blocks) > 1 else ''
-            if method not in meta: raise Exception(f'{method}: method does not exist')
-            plan_method = meta[method]['name'] + (f' {threshold}' if meta[method]['thresholded'] else '')
+        fieldmap1 = [(fields1[j], header1[j]) for j in range(len(fields1))]
+        fieldmap2 = [(fields2[j], header2[j]) for j in range(len(fields2))]
+        blocks.append((i, fieldmap1, fieldmap2, ignores, method, combiner, threshold))
+    for block in blocks:
+        (index, fieldmap1, fieldmap2, ignoreset, method, combiner, threshold) = block
+        plan_index = f'({index + 1}) ' if len(blocks) > 1 else ''
+        if method not in method_meta: raise Exception(f'{plan_index}{method}: method does not exist')
+        if combiner is not None:
+            if combiner not in combiner_meta: raise Exception(f'{plan_index}{combiner}: combiner does not exist')
+            if not method_meta[method]['combinable']: raise Exception(f'{plan_index}{combiner_meta[combiner]["name"]} cannot be used with {method}')
+        if alert:
+            if combiner is not None and 'combiner' in matching[index] and len(fieldmap1) == 1: alert(f'{plan_index}combiner has no effect with a single field', importance='warning')
+            plan_combiner = f' ({combiner_meta[combiner]["name"]})' if combiner != 'minimum' and combiner is not None else ''
+            plan_threshold = f' {threshold}' if method_meta[method]['thresholded'] else ''
+            plan_method = method_meta[method]['name']
             plan_ignore = ' – ignoring ' + ', '.join(ignoreset) if len(ignoreset) > 0 else ''
-            plan_fields = ', '.join(f'["{a}" × "{b}"]' for a, b in zip(fieldmap1.keys(), fieldmap2.keys()))
-            alert(f'{plan_index}{plan_method} match{plan_ignore}: {plan_fields}')
+            plan_fields = ', '.join([f'["{a}" × "{b}"]' for (a, _), (b, _) in zip(fieldmap1, fieldmap2)])
+            alert(f'{plan_index}{plan_method}{plan_combiner}{plan_threshold} match{plan_ignore}: {plan_fields}')
     matches = match(data1, data2, blocks, progress, alert)
     outputs = supplement(join, data1, data2, matches)
     results = format(outputs, columnmap1, columnmap2, output, alert)
@@ -146,7 +173,7 @@ def match(
     if len(blocks) == 0:
         if parent is None: raise Exception('nothing to match') # should never happen
         return parent # exit recursion
-    (index, fieldmap1, fieldmap2, ignores, method, threshold) = blocks[0]
+    (index, fieldmap1, fieldmap2, ignores, method, combiner, threshold) = blocks[0]
     if threshold < 0 or threshold > 1:
         raise Exception('threshold must be between 0.0 and 1.0 (inclusive)')
     if parent is not None: # filter down to only rows which are contained within the parent
@@ -154,8 +181,8 @@ def match(
         parent_data2_ids = parent.select('_data2_id').unique('_data2_id')
         data1 = parent_data1_ids.join(data1, on='_data1_id', how='left')
         data2 = parent_data2_ids.join(data2, on='_data2_id', how='left')
-    for header in fieldmap1.values(): data1 = ignorance(data1, header, ignores, index)
-    for header in fieldmap2.values(): data2 = ignorance(data2, header, ignores, index)
+    for header in set(h for _, h in fieldmap1): data1 = ignorance(data1, header, ignores, index)
+    for header in set(h for _, h in fieldmap2): data2 = ignorance(data2, header, ignores, index)
     progress_text = f'{method.capitalize()} matching...' if parent is None and len(blocks) == 1 else f'({index + 1}) {method.capitalize()} matching...'
     def ticker(total: int) -> Optional[Callable[[], None]]:
         if progress is None: return None
@@ -166,27 +193,27 @@ def match(
         case 'damerau-levenshtein' | 'edit':
             from .methods import damerau_levenshtein
             function = damerau_levenshtein.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
         case 'ratcliff-obershelp':
             from .methods import ratcliff_obershelp
             function = ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
         case 'partial-ratcliff-obershelp':
             from .methods import partial_ratcliff_obershelp
             function = partial_ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
         case 'tokenset-ratcliff-obershelp':
             from .methods import tokenset_ratcliff_obershelp
             function = tokenset_ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
         case 'tokenset-partial-ratcliff-obershelp':
             from .methods import tokenset_partial_ratcliff_obershelp
             function = tokenset_partial_ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
         case 'jaro-winkler':
             from .methods import jaro_winkler
             function = jaro_winkler.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
         case 'double-metaphone' | 'phonetic':
             from .methods import double_metaphone
             function = double_metaphone.apply
@@ -194,7 +221,9 @@ def match(
         case 'bilenko':
             from .methods import bilenko
             function = bilenko.execute
-            matches = function(data1, data2, fieldmap1, fieldmap2, threshold, index, ticker, alert)
+            fielddict1 = {f: h for f, h in fieldmap1}
+            fielddict2 = {f: h for f, h in fieldmap2}
+            matches = function(data1, data2, fielddict1, fielddict2, threshold, index, ticker, alert)
         case _:
             raise Exception(f'{method}: method does not exist')
     if len(matches) == 0: return matches # exit early
@@ -209,8 +238,8 @@ def match_apply(
         function: Optional[Callable[[str], str]],
         data1: PolarsDataframe,
         data2: PolarsDataframe,
-        fieldmap1: dict[str, str],
-        fieldmap2: dict[str, str],
+        fieldmap1: list[tuple[str, str]],
+        fieldmap2: list[tuple[str, str]],
         index: int,
         ticker: Ticker) -> PolarsDataframe:
     tick = ticker(2) # no way to do this live, so just have two ticks, before and after the join
@@ -218,10 +247,10 @@ def match_apply(
         if function is None: return data.with_columns(polars.col(header_ignorant).alias(header_applied))
         data = data.with_columns(polars.col(header_ignorant).map_elements(function, polars.String).alias(header_applied))
         return data
-    headerset1_ignorant = [f'_block{index}{header}_ignorant' for header in fieldmap1.values()]
-    headerset2_ignorant = [f'_block{index}{header}_ignorant' for header in fieldmap2.values()]
-    headerset1_applied = [f'_block{index}{header}_applied' for header in fieldmap1.values()]
-    headerset2_applied = [f'_block{index}{header}_applied' for header in fieldmap2.values()]
+    headerset1_ignorant = [f'_block{index}{h}_ignorant' for _, h in fieldmap1]
+    headerset2_ignorant = [f'_block{index}{h}_ignorant' for _, h in fieldmap2]
+    headerset1_applied = [f'_block{index}{h}_applied' for _, h in fieldmap1]
+    headerset2_applied = [f'_block{index}{h}_applied' for _, h in fieldmap2]
     for header_ignorant, header_applied in zip(headerset1_ignorant, headerset1_applied):
         data1 = application(data1, header_ignorant, header_applied)
     for header_ignorant, header_applied in zip(headerset2_ignorant, headerset2_applied):
@@ -236,8 +265,8 @@ def match_apply_double(
         function: Callable[[str], list[str]],
         data1: PolarsDataframe,
         data2: PolarsDataframe,
-        fieldmap1: dict[str, str],
-        fieldmap2: dict[str, str],
+        fieldmap1: list[tuple[str, str]],
+        fieldmap2: list[tuple[str, str]],
         index: int,
         ticker: Ticker) -> PolarsDataframe:
     tick = ticker(6)
@@ -246,14 +275,14 @@ def match_apply_double(
         data = data.with_columns(polars.col(header_applied).list.get(0).alias(header_applied1))
         data = data.with_columns(polars.col(header_applied).list.get(1).alias(header_applied2))
         return data
-    headerset1_ignorant = [f'_block{index}{header}_ignorant' for header in fieldmap1.values()]
-    headerset2_ignorant = [f'_block{index}{header}_ignorant' for header in fieldmap2.values()]
-    headerset1_applied = [f'_block{index}{header}_applied' for header in fieldmap1.values()]
-    headerset2_applied = [f'_block{index}{header}_applied' for header in fieldmap2.values()]
-    headerset1_applied1 = [f'_block{index}{header}_applied1' for header in fieldmap1.values()]
-    headerset2_applied1 = [f'_block{index}{header}_applied1' for header in fieldmap2.values()]
-    headerset1_applied2 = [f'_block{index}{header}_applied2' for header in fieldmap1.values()]
-    headerset2_applied2 = [f'_block{index}{header}_applied2' for header in fieldmap2.values()]
+    headerset1_ignorant = [f'_block{index}{h}_ignorant' for _, h in fieldmap1]
+    headerset2_ignorant = [f'_block{index}{h}_ignorant' for _, h in fieldmap2]
+    headerset1_applied = [f'_block{index}{h}_applied' for _, h in fieldmap1]
+    headerset2_applied = [f'_block{index}{h}_applied' for _, h in fieldmap2]
+    headerset1_applied1 = [f'_block{index}{h}_applied1' for _, h in fieldmap1]
+    headerset2_applied1 = [f'_block{index}{h}_applied1' for _, h in fieldmap2]
+    headerset1_applied2 = [f'_block{index}{h}_applied2' for _, h in fieldmap1]
+    headerset2_applied2 = [f'_block{index}{h}_applied2' for _, h in fieldmap2]
     for header_ignorant, header_applied, header_applied1, header_applied2 in zip(headerset1_ignorant, headerset1_applied, headerset1_applied1, headerset1_applied2):
         data1 = application(data1, header_ignorant, header_applied, header_applied1, header_applied2)
     for header_ignorant, header_applied, header_applied1, header_applied2 in zip(headerset2_ignorant, headerset2_applied, headerset2_applied1, headerset2_applied2):
@@ -273,15 +302,10 @@ def match_apply_double(
     if tick: tick()
     return joined
 
-def match_compare(
-        function: Callable[[PolarsDataframe, str, str, str], PolarsDataframe],
+def create_pairs(
         data1: PolarsDataframe,
         data2: PolarsDataframe,
-        fieldmap1: dict[str, str],
-        fieldmap2: dict[str, str],
-        threshold: float,
         index: int,
-        ticker: Ticker,
         alert: Optional[Alert]) -> PolarsDataframe:
     data1_size = data1.estimated_size()
     data2_size = data2.estimated_size()
@@ -289,15 +313,6 @@ def match_compare(
     system_memory = psutil.virtual_memory().total
     if estimated_memory > system_memory * 0.5:
         if alert: alert(f'match block ({index + 1}) is estimated to use {estimated_memory / 1024**3:.1f}GB of memory, more than half the system memory ({system_memory / 1024**3:.1f}GB)'.replace('.0', ''), importance='warning')
-    tick = ticker(4)
-    headerset1_ignorant = [f'_block{index}{header}_ignorant' for header in fieldmap1.values()]
-    headerset2_ignorant = [f'_block{index}{header}_ignorant' for header in fieldmap2.values()]
-    data1_connector = f'_block{index}_data1_connector'
-    data2_connector = f'_block{index}_data2_connector'
-    data1 = data1.with_columns(polars.concat_str([polars.col(header) for header in headerset1_ignorant], separator='|').alias(data1_connector))
-    data2 = data2.with_columns(polars.concat_str([polars.col(header) for header in headerset2_ignorant], separator='|').alias(data2_connector))
-    block_degree = f'_block{index}_degree'
-    if tick: tick()
     pairsets = []
     for data1_id in data1['_data1_id'].to_list():
         pairset_index = f'_pairset{data1_id}'
@@ -305,9 +320,49 @@ def match_compare(
         pairset = data1.join(data2, left_on='_data1_id', right_on=pairset_index, how='inner')
         data2 = data2.drop(pairset_index)
         pairsets.append(pairset)
-    if tick: tick()
-    pairs = polars.concat(pairsets)
-    pairs = function(pairs, data1_connector, data2_connector, block_degree)
+    return polars.concat(pairsets)
+
+def match_compare(
+        function: Callable[[PolarsDataframe, str, str, str], PolarsDataframe],
+        data1: PolarsDataframe,
+        data2: PolarsDataframe,
+        fieldmap1: list[tuple[str, str]],
+        fieldmap2: list[tuple[str, str]],
+        combiner: str,
+        threshold: float,
+        index: int,
+        ticker: Ticker,
+        alert: Optional[Alert]) -> PolarsDataframe:
+    headerset1 = [f'_block{index}{h}_ignorant' for _, h in fieldmap1]
+    headerset2 = [f'_block{index}{h}_ignorant' for _, h in fieldmap2]
+    block_degree = f'_block{index}_degree'
+    tick = ticker(4)
+    if combiner == 'merge':
+        data1_connector = f'_block{index}_data1_connector'
+        data2_connector = f'_block{index}_data2_connector'
+        unique_headers1 = list(dict.fromkeys(headerset1))
+        unique_headers2 = list(dict.fromkeys(headerset2))
+        data1 = data1.with_columns(polars.concat_str([polars.col(header) for header in unique_headers1], separator=' ').alias(data1_connector))
+        data2 = data2.with_columns(polars.concat_str([polars.col(header) for header in unique_headers2], separator=' ').alias(data2_connector))
+        if tick: tick()
+        pairs = create_pairs(data1, data2, index, alert)
+        if tick: tick()
+        pairs = function(pairs, data1_connector, data2_connector, block_degree)
+    else:
+        if tick: tick()
+        pairs = create_pairs(data1, data2, index, alert)
+        if tick: tick()
+        field_degrees = []
+        for i, (h1, h2) in enumerate(zip(headerset1, headerset2)):
+            fd = f'_block{index}_field{i}_degree'
+            pairs = function(pairs, h1, h2, fd)
+            field_degrees.append(fd)
+        match combiner:
+            case 'minimum':
+                pairs = pairs.with_columns(polars.min_horizontal(*[polars.col(d) for d in field_degrees]).alias(block_degree))
+            case 'mean':
+                pairs = pairs.with_columns(polars.mean_horizontal(*[polars.col(d) for d in field_degrees]).alias(block_degree))
+        pairs = pairs.drop(field_degrees)
     if tick: tick()
     matching = pairs.filter(polars.col(block_degree) >= threshold)
     matching = matching.with_columns(polars.col(block_degree).cast(polars.String))

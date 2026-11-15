@@ -184,3 +184,51 @@ def test_blocking(benchmark):
             }
         ]
     )
+
+def test_ratcliff_obershelp_combiner_minimum(benchmark):
+    specification = {
+        'Person': 'name',
+        'Office': 'company'
+    }
+    data1, data2 = mock(specification, 100)
+    benchmark(
+        textmatch.run,
+        data1, data2,
+        matching=[{
+            'method': 'ratcliff-obershelp',
+            'combiner': 'minimum',
+            'fields': [{'1': key, '2': key} for key in specification]
+        }]
+    )
+
+def test_ratcliff_obershelp_combiner_mean(benchmark):
+    specification = {
+        'Person': 'name',
+        'Office': 'company'
+    }
+    data1, data2 = mock(specification, 100)
+    benchmark(
+        textmatch.run,
+        data1, data2,
+        matching=[{
+            'method': 'ratcliff-obershelp',
+            'combiner': 'mean',
+            'fields': [{'1': key, '2': key} for key in specification]
+        }]
+    )
+
+def test_ratcliff_obershelp_combiner_merge(benchmark):
+    specification = {
+        'Person': 'name',
+        'Office': 'company'
+    }
+    data1, data2 = mock(specification, 100)
+    benchmark(
+        textmatch.run,
+        data1, data2,
+        matching=[{
+            'method': 'ratcliff-obershelp',
+            'combiner': 'merge',
+            'fields': [{'1': key, '2': key} for key in specification]
+        }]
+    )

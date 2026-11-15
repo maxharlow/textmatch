@@ -15,12 +15,13 @@ MatchField = TypedDict('MatchField', {'1': str, '2': str})
 class Matchblock(TypedDict, total=False):
     fields: list[MatchField]
     method: str
+    combiner: str
     ignores: list[str]
     threshold: float
 
 type Source = dict[str, str] | PolarsDataframe | ArrowDataframe | PandasDataframe
 type Matching = list[Matchblock]
-type Blocks = list[tuple[int, dict[str, str], dict[str, str], list[str], str, float]]
+type Blocks = list[tuple[int, list[tuple[str, str]], list[tuple[str, str]], list[str], str, str, float]]
 type Ticker = Callable[[int], Optional[Callable[[], None]]]
 type Progress = Callable[[str, int], Callable[[], None]]
 

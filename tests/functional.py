@@ -923,3 +923,166 @@ def test_join_full_outer():
         'name': ['William Shakespeare', 'Christopher Marlowe', None],
         'person': ['William Shakespeare', None, 'Anne Hathaway']
     }
+def test_combiner_minimum():
+    data1 = {
+        'forename': ['William', 'Anne'],
+        'surname': ['Shakespeare', 'Hathaway']
+    }
+    data2 = {
+        'first_name': ['Willy', 'Anne'],
+        'last_name': ['Shakespeare', 'Xyzzy']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'first_name'},
+                {'1': 'surname', '2': 'last_name'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'minimum',
+            'threshold': 0.6
+        }]
+    )
+    assert results.to_pydict()['forename'] == ['William']
+
+def test_combiner_mean():
+    data1 = {
+        'forename': ['William'],
+        'surname': ['Shakespeare']
+    }
+    data2 = {
+        'first_name': ['William'],
+        'last_name': ['Shakespeare']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'first_name'},
+                {'1': 'surname', '2': 'last_name'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'mean'
+        }],
+        output=['1*', '2*', 'degree']
+    )
+    assert results.to_pydict()['degree'] == ['1.0']
+
+def test_combiner_merge():
+    data1 = {
+        'forename': ['John Paul', 'Neil'],
+        'surname': ['Jones', 'Armstrong']
+    }
+    data2 = {
+        'name': ['John Jones', 'Neil Alden Armstrong']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'name'},
+                {'1': 'surname', '2': 'name'}
+            ],
+            'method': 'ratcliff-obershelp',
+            'combiner': 'merge',
+            'threshold': 0.7
+        }]
+    )
+    assert results.to_pydict() == {
+        'forename': ['John Paul', 'Neil'],
+        'surname': ['Jones', 'Armstrong'],
+        'name': ['John Jones', 'Neil Alden Armstrong']
+    }
+
+def test_combiner_merge_tokenset():
+    data1 = {
+        'forename': ['John Paul'],
+        'surname': ['Jones']
+    }
+    data2 = {
+        'forename': ['John'],
+        'surname': ['Paul Jones']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'forename'},
+                {'1': 'surname', '2': 'surname'}
+            ],
+            'method': 'tokenset-ratcliff-obershelp',
+            'combiner': 'merge'
+        }],
+        output=['degree']
+    )
+    assert results.to_pydict()['degree'] == ['1.0']
+
+def test_combiner_merge_two_to_one():
+    data1 = {
+        'forename': ['Arthur Conan', 'Marie'],
+        'surname': ['Doyle', 'Curie']
+    }
+    data2 = {
+        'name': ['Sir Arthur Conan Doyle', 'Maria Salomea Skłodowska-Curie']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'name'},
+                {'1': 'surname', '2': 'name'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'merge'
+        }],
+        output=['1*', '2*', 'degree']
+    )
+    assert len(results) == 1
+    assert results.to_pydict()['name'] == ['Sir Arthur Conan Doyle']
+
+def test_combiner_default_backward_compatible():
+    data1 = {
+        'name': ['William Shakespeare', 'Christopher Marlowe'],
+        'address': ['Henley Street', 'Corpus Christi'],
+        'born': ['5164', '1564']
+    }
+    data2 = {
+        'birth': ['1564', '1556'],
+        'person': ['Will Sheikhspere', 'Anne Hathaway'],
+        'location': ['Henley Street', 'Cottage Lane']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'name', '2': 'person'},
+                {'1': 'address', '2': 'location'}
+            ],
+            'method': 'damerau-levenshtein'
+        }]
+    )
+    assert results.to_pydict() == {
+        'name': ['William Shakespeare'],
+        'address': ['Henley Street'],
+        'born': ['5164'],
+        'birth': ['1564'],
+        'person': ['Will Sheikhspere'],
+        'location': ['Henley Street']
+    }
+
+def test_combiner_invalid():
+    import pytest
+    with pytest.raises(Exception, match='combiner does not exist'):
+        textmatch.run(
+            {'name': ['a']}, {'name': ['a']},
+            matching=[{'method': 'jaro-winkler', 'combiner': 'invalid'}]
+        )
+
+def test_combiner_with_non_combinable_method():
+    import pytest
+    with pytest.raises(Exception, match='cannot be used with'):
+        textmatch.run(
+            {'name': ['a']}, {'name': ['a']},
+            matching=[{'method': 'literal', 'combiner': 'minimum'}]
+        )
