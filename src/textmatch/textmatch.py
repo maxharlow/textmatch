@@ -89,6 +89,9 @@ def run(source1: Source,
         },
         'merge': {
             'name': 'Merge'
+        },
+        'fellegi-sunter': {
+            'name': 'Fellegi-Sunter'
         }
     }
     blocks = []
@@ -97,12 +100,15 @@ def run(source1: Source,
         if fields:
             fields1 = []
             fields2 = []
+            field_methods = []
             for field in fields:
                 fields1.append(field.get('1'))
                 fields2.append(field.get('2'))
+                field_methods.append(field.get('method'))
         else:
             fields1 = list(columnmap1.keys())
             fields2 = list(columnmap2.keys())
+            field_methods = [None] * len(fields1)
         method = matchblock.get('method', 'literal')
         combiner = matchblock.get('combiner', 'minimum' if method_meta.get(method, {}).get('combinable', False) else None)
         ignores = matchblock.get('ignores', [])
@@ -118,21 +124,29 @@ def run(source1: Source,
         header2 = [columnmap2[field] for field in fields2]
         fieldmap1 = [(fields1[j], header1[j]) for j in range(len(fields1))]
         fieldmap2 = [(fields2[j], header2[j]) for j in range(len(fields2))]
-        blocks.append((i, fieldmap1, fieldmap2, ignores, method, combiner, threshold))
+        blocks.append((i, fieldmap1, fieldmap2, field_methods, ignores, method, combiner, threshold))
     for block in blocks:
-        (index, fieldmap1, fieldmap2, ignoreset, method, combiner, threshold) = block
+        (index, fieldmap1, fieldmap2, field_methods, ignoreset, method, combiner, threshold) = block
         plan_index = f'({index + 1}) ' if len(blocks) > 1 else ''
         if method not in method_meta: raise Exception(f'{plan_index}{method}: method does not exist')
         if combiner is not None:
             if combiner not in combiner_meta: raise Exception(f'{plan_index}{combiner}: combiner does not exist')
             if not method_meta[method]['combinable']: raise Exception(f'{plan_index}{combiner_meta[combiner]["name"]} cannot be used with {method}')
+        has_field_methods = any(field_method is not None for field_method in field_methods)
+        if has_field_methods and combiner != 'fellegi-sunter': raise Exception(f'{plan_index}per-field methods can only be used with the Fellegi-Sunter combiner')
+        for field_method in field_methods:
+            if field_method is not None and field_method not in method_meta: raise Exception(f'{plan_index}{field_method}: method does not exist')
+            if field_method is not None and not method_meta[field_method]['combinable']: raise Exception(f'{plan_index}{field_method} cannot be used as a per-field method')
         if alert:
             if combiner is not None and 'combiner' in matching[index] and len(fieldmap1) == 1: alert(f'{plan_index}combiner has no effect with a single field', importance='warning')
             plan_combiner = f' ({combiner_meta[combiner]["name"]})' if combiner != 'minimum' and combiner is not None else ''
             plan_threshold = f' {threshold}' if method_meta[method]['thresholded'] else ''
             plan_method = method_meta[method]['name']
             plan_ignore = ' – ignoring ' + ', '.join(ignoreset) if len(ignoreset) > 0 else ''
-            plan_fields = ', '.join([f'["{a}" × "{b}"]' for (a, _), (b, _) in zip(fieldmap1, fieldmap2)])
+            plan_fields = ', '.join([
+                f'["{a}" × "{b}"' + (f' / {method_meta[field_method]["name"]}' if field_method else '') + ']'
+                for (a, _), (b, _), field_method in zip(fieldmap1, fieldmap2, field_methods)
+            ])
             alert(f'{plan_index}{plan_method}{plan_combiner}{plan_threshold} match{plan_ignore}: {plan_fields}')
     matches = match(data1, data2, blocks, progress, alert)
     outputs = supplement(join, data1, data2, matches)
@@ -173,7 +187,7 @@ def match(
     if len(blocks) == 0:
         if parent is None: raise Exception('nothing to match') # should never happen
         return parent # exit recursion
-    (index, fieldmap1, fieldmap2, ignores, method, combiner, threshold) = blocks[0]
+    (index, fieldmap1, fieldmap2, field_methods, ignores, method, combiner, threshold) = blocks[0]
     if threshold < 0 or threshold > 1:
         raise Exception('threshold must be between 0.0 and 1.0 (inclusive)')
     if parent is not None: # filter down to only rows which are contained within the parent
@@ -193,27 +207,27 @@ def match(
         case 'damerau-levenshtein' | 'edit':
             from .methods import damerau_levenshtein
             function = damerau_levenshtein.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, field_methods, combiner, threshold, index, ticker, alert)
         case 'ratcliff-obershelp':
             from .methods import ratcliff_obershelp
             function = ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, field_methods, combiner, threshold, index, ticker, alert)
         case 'partial-ratcliff-obershelp':
             from .methods import partial_ratcliff_obershelp
             function = partial_ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, field_methods, combiner, threshold, index, ticker, alert)
         case 'tokenset-ratcliff-obershelp':
             from .methods import tokenset_ratcliff_obershelp
             function = tokenset_ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, field_methods, combiner, threshold, index, ticker, alert)
         case 'tokenset-partial-ratcliff-obershelp':
             from .methods import tokenset_partial_ratcliff_obershelp
             function = tokenset_partial_ratcliff_obershelp.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, field_methods, combiner, threshold, index, ticker, alert)
         case 'jaro-winkler':
             from .methods import jaro_winkler
             function = jaro_winkler.compare
-            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, combiner, threshold, index, ticker, alert)
+            matches = match_compare(function, data1, data2, fieldmap1, fieldmap2, field_methods, combiner, threshold, index, ticker, alert)
         case 'double-metaphone' | 'phonetic':
             from .methods import double_metaphone
             function = double_metaphone.apply
@@ -328,6 +342,7 @@ def match_compare(
         data2: PolarsDataframe,
         fieldmap1: list[tuple[str, str]],
         fieldmap2: list[tuple[str, str]],
+        field_methods: list[Optional[str]],
         combiner: str,
         threshold: float,
         index: int,
@@ -355,13 +370,39 @@ def match_compare(
         field_degrees = []
         for i, (h1, h2) in enumerate(zip(headerset1, headerset2)):
             fd = f'_block{index}_field{i}_degree'
-            pairs = function(pairs, h1, h2, fd)
+            field_method = field_methods[i] if i < len(field_methods) else None
+            if field_method is None:
+                field_function = function
+            else:
+                match field_method:
+                    case 'damerau-levenshtein' | 'edit':
+                        from .methods import damerau_levenshtein
+                        field_function = damerau_levenshtein.compare
+                    case 'ratcliff-obershelp':
+                        from .methods import ratcliff_obershelp
+                        field_function = ratcliff_obershelp.compare
+                    case 'partial-ratcliff-obershelp':
+                        from .methods import partial_ratcliff_obershelp
+                        field_function = partial_ratcliff_obershelp.compare
+                    case 'tokenset-ratcliff-obershelp':
+                        from .methods import tokenset_ratcliff_obershelp
+                        field_function = tokenset_ratcliff_obershelp.compare
+                    case 'tokenset-partial-ratcliff-obershelp':
+                        from .methods import tokenset_partial_ratcliff_obershelp
+                        field_function = tokenset_partial_ratcliff_obershelp.compare
+                    case 'jaro-winkler':
+                        from .methods import jaro_winkler
+                        field_function = jaro_winkler.compare
+            pairs = field_function(pairs, h1, h2, fd)
             field_degrees.append(fd)
         match combiner:
             case 'minimum':
                 pairs = pairs.with_columns(polars.min_horizontal(*[polars.col(d) for d in field_degrees]).alias(block_degree))
             case 'mean':
                 pairs = pairs.with_columns(polars.mean_horizontal(*[polars.col(d) for d in field_degrees]).alias(block_degree))
+            case 'fellegi-sunter':
+                from .methods import fellegi_sunter
+                pairs = fellegi_sunter.combine(pairs, field_degrees, block_degree, alert)
         pairs = pairs.drop(field_degrees)
     if tick: tick()
     matching = pairs.filter(polars.col(block_degree) >= threshold)

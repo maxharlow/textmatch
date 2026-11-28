@@ -923,6 +923,55 @@ def test_join_full_outer():
         'name': ['William Shakespeare', 'Christopher Marlowe', None],
         'person': ['William Shakespeare', None, 'Anne Hathaway']
     }
+def test_combiner_fellegi_sunter():
+    data1 = {
+        'forename': ['William', 'Christopher', 'Anne'],
+        'surname': ['Shakespeare', 'Marlowe', 'Hathaway']
+    }
+    data2 = {
+        'first_name': ['William', 'Anne', 'Kit'],
+        'last_name': ['Shakespeare', 'Hathaway', 'Marlo']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'first_name'},
+                {'1': 'surname', '2': 'last_name'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'fellegi-sunter',
+            'threshold': 0.5
+        }],
+        output=['1*', '2*', 'degree']
+    )
+    assert len(results) >= 1
+    names = results.to_pydict()['forename']
+    assert 'Anne' in names
+
+def test_combiner_fellegi_sunter_with_damerau_levenshtein():
+    data1 = {
+        'forename': ['William', 'Anne'],
+        'surname': ['Shakespeare', 'Hathaway']
+    }
+    data2 = {
+        'first_name': ['William', 'Anne'],
+        'last_name': ['Shakespeare', 'Hathaway']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'first_name'},
+                {'1': 'surname', '2': 'last_name'}
+            ],
+            'method': 'damerau-levenshtein',
+            'combiner': 'fellegi-sunter',
+            'threshold': 0.5
+        }]
+    )
+    assert len(results) == 2
+
 def test_combiner_minimum():
     data1 = {
         'forename': ['William', 'Anne'],
@@ -1041,6 +1090,35 @@ def test_combiner_merge_two_to_one():
     assert len(results) == 1
     assert results.to_pydict()['name'] == ['Sir Arthur Conan Doyle']
 
+def test_combiner_fellegi_sunter_two_to_one():
+    data1 = {
+        'forename': ['Marie', 'David'],
+        'surname': ['Curie', 'Livingstone'],
+        'location': ['Warsaw', 'Blantyre'],
+        'born': ['1867', '1813']
+    }
+    data2 = {
+        'name': ['Maria Salomea Skłodowska-Curie', 'David Stanley'],
+        'location': ['Paris', 'Denbigh'],
+        'born': ['1867', '1841']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'name', 'method': 'partial-ratcliff-obershelp'},
+                {'1': 'surname', '2': 'name', 'method': 'partial-ratcliff-obershelp'},
+                {'1': 'location', '2': 'location'},
+                {'1': 'born', '2': 'born'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'fellegi-sunter'
+        }],
+        output=['1*', '2*', 'degree']
+    )
+    assert len(results) == 1
+    assert results.to_pydict()['forename'] == ['Marie']
+
 def test_combiner_default_backward_compatible():
     data1 = {
         'name': ['William Shakespeare', 'Christopher Marlowe'],
@@ -1085,4 +1163,85 @@ def test_combiner_with_non_combinable_method():
         textmatch.run(
             {'name': ['a']}, {'name': ['a']},
             matching=[{'method': 'literal', 'combiner': 'minimum'}]
+        )
+
+def test_combiner_fellegi_sunter_per_field_methods():
+    data1 = {
+        'forename': ['William', 'Christopher', 'Anne'],
+        'surname': ['Shakespeare', 'Marlowe', 'Hathaway']
+    }
+    data2 = {
+        'first_name': ['William', 'Anne', 'Kit'],
+        'last_name': ['Shakespeare', 'Hathaway', 'Marlo']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'first_name', 'method': 'jaro-winkler'},
+                {'1': 'surname', '2': 'last_name', 'method': 'damerau-levenshtein'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'fellegi-sunter',
+            'threshold': 0.5
+        }],
+        output=['1*', '2*', 'degree']
+    )
+    assert len(results) >= 1
+    names = results.to_pydict()['forename']
+    assert 'Anne' in names
+
+def test_combiner_fellegi_sunter_per_field_methods_partial():
+    data1 = {
+        'forename': ['William', 'Anne'],
+        'surname': ['Shakespeare', 'Hathaway']
+    }
+    data2 = {
+        'first_name': ['William', 'Anne'],
+        'last_name': ['Shakespeare', 'Hathaway']
+    }
+    results = textmatch.run(
+        data1, data2,
+        matching=[{
+            'fields': [
+                {'1': 'forename', '2': 'first_name'},
+                {'1': 'surname', '2': 'last_name', 'method': 'damerau-levenshtein'}
+            ],
+            'method': 'jaro-winkler',
+            'combiner': 'fellegi-sunter',
+            'threshold': 0.5
+        }]
+    )
+    assert len(results) == 2
+
+def test_per_field_methods_without_fellegi_sunter():
+    import pytest
+    with pytest.raises(Exception, match='per-field methods can only be used with the Fellegi-Sunter combiner'):
+        textmatch.run(
+            {'name': ['a'], 'city': ['b']},
+            {'name': ['a'], 'city': ['b']},
+            matching=[{
+                'fields': [
+                    {'1': 'name', '2': 'name', 'method': 'jaro-winkler'},
+                    {'1': 'city', '2': 'city'}
+                ],
+                'method': 'damerau-levenshtein',
+                'combiner': 'minimum'
+            }]
+        )
+
+def test_per_field_methods_non_combinable():
+    import pytest
+    with pytest.raises(Exception, match='cannot be used as a per-field method'):
+        textmatch.run(
+            {'name': ['a'], 'city': ['b']},
+            {'name': ['a'], 'city': ['b']},
+            matching=[{
+                'fields': [
+                    {'1': 'name', '2': 'name', 'method': 'literal'},
+                    {'1': 'city', '2': 'city'}
+                ],
+                'method': 'jaro-winkler',
+                'combiner': 'fellegi-sunter'
+            }]
         )

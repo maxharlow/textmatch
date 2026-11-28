@@ -10,7 +10,8 @@ type PandasDataframe = pandas.DataFrame
 
 type DedupeLabelledData = dedupe._typing.TrainingData
 
-MatchField = TypedDict('MatchField', {'1': str, '2': str})
+class MatchField(TypedDict('MatchFieldRequired', {'1': str, '2': str}), total=False):
+    method: str
 
 class Matchblock(TypedDict, total=False):
     fields: list[MatchField]
@@ -21,7 +22,7 @@ class Matchblock(TypedDict, total=False):
 
 type Source = dict[str, str] | PolarsDataframe | ArrowDataframe | PandasDataframe
 type Matching = list[Matchblock]
-type Blocks = list[tuple[int, list[tuple[str, str]], list[tuple[str, str]], list[str], str, str, float]]
+type Blocks = list[tuple[int, list[tuple[str, str]], list[tuple[str, str]], list[Optional[str]], list[str], str, str, float]]
 type Ticker = Callable[[int], Optional[Callable[[], None]]]
 type Progress = Callable[[str, int], Callable[[], None]]
 

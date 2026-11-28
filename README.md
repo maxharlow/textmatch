@@ -803,6 +803,52 @@ When you match on multiple fields in a single block, each field is compared sepa
   | Arthur Conan | Doyle   | Sir Arthur Conan Doyle | 0.9    |
 </details>
 
+**`fellegi-sunter`** compares each field pair separately, then uses the [Fellegi-Sunter model](https://en.wikipedia.org/wiki/Record_linkage#Fellegi-Sunter_(FS)_model) to estimate the probability that two records refer to the same entity. It learns from the data itself -- fields that tend to agree only for true matches are given more weight, while fields that agree often regardless are given less. No training or manual labelling is required.
+
+When using Fellegi-Sunter, you can also specify a different comparison method for each field by adding a `method` key to the field dictionary. This lets you pick the best method for each type of data -- for example, Ratcliff-Obershelp for names and Damerau-Levenshtein for dates. Fields without a per-field method use the block-level method as the default.
+
+<details>
+  <summary>Example</summary>
+
+  **`data1`**:
+  | forename | surname     | location | born |
+  |----------|-------------|----------|------|
+  | Marie    | Curie       | Warsaw   | 1867 |
+  | David    | Livingstone | Blantyre | 1813 |
+
+  **`data2`**:
+  | name                           | location | born |
+  |--------------------------------|----------|------|
+  | Maria Salomea Skłodowska-Curie | Paris    | 1867 |
+  | David Stanley                  | Denbigh  | 1841 |
+
+  ```python
+  textmatch.run(
+    data1,
+    data2,
+    matching=[
+      {
+        'fields': [
+          {'1': 'forename', '2': 'name', 'method': 'partial-ratcliff-obershelp'},
+          {'1': 'surname', '2': 'name', 'method': 'partial-ratcliff-obershelp'},
+          {'1': 'location', '2': 'location'},
+          {'1': 'born', '2': 'born'}
+        ],
+        'method': 'ratcliff-obershelp',
+        'combiner': 'fellegi-sunter'
+      }
+    ],
+    output=['1*', '2*', 'degree']
+  )
+  ```
+
+  Fellegi-Sunter uses tailored per-field methods and learns that agreement on birth year combined with a partial surname match provides strong evidence of a true match. The Livingstone vs Stanley pair is rejected because only the common first name matches while surname, location, and birth year all disagree:
+
+  | forename | surname | location_1 | born_1 | name                           | location_2 | born_2 | degree     |
+  |----------|---------|------------|--------|--------------------------------|------------|--------|------------|
+  | Marie    | Curie   | Warsaw     | 1867   | Maria Salomea Skłodowska-Curie | Paris      | 1867   | 0.65266514 |
+</details>
+
 ### Outputs
 
 The `output` argument accepts a list of column names which should appear in the output, each prefixed with a number and a dot indicating which dataset that field is from. They are case-sensitive, and can be in any order you desire. It defaults to all columns in the first dataset, followed by all columns in the second.

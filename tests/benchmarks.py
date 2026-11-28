@@ -232,3 +232,19 @@ def test_ratcliff_obershelp_combiner_merge(benchmark):
             'fields': [{'1': key, '2': key} for key in specification]
         }]
     )
+
+def test_ratcliff_obershelp_combiner_fellegi_sunter(benchmark):
+    specification = {
+        'Person': 'name',
+        'Office': 'company'
+    }
+    data1, data2 = mock(specification, 100)
+    benchmark(
+        textmatch.run,
+        data1, data2,
+        matching=[{
+            'method': 'ratcliff-obershelp',
+            'combiner': 'fellegi-sunter',
+            'fields': [{'1': key, '2': key} for key in specification]
+        }]
+    )
