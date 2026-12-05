@@ -980,24 +980,21 @@ Other libraries
 
 ### Python
 
+* [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz)
 * [Splink](https://github.com/moj-analytical-services/splink)
-* [RapidFuzz](https://github.com/maxbachmann/RapidFuzz)
-* [RecordLinkage](https://github.com/J535D165/recordlinkage)
-* [DeezyMatch](https://github.com/Living-with-machines/DeezyMatch)
 * [Dedupe](https://github.com/dedupeio/dedupe)
-* [DeepMatcher](https://github.com/anhaidgroup/deepmatcher)
-* [Hlink](https://github.com/ipums/hlink)
 * [Skrub](https://github.com/skrub-data/skrub)
-* [RLTK](https://github.com/usc-isi-i2/rltk)
-* [String Grouper](https://github.com/Bergvca/string_grouper)
-* [PyEntityMatching](https://github.com/anhaidgroup/py_entitymatching)
-* [TextPack](https://github.com/lukewhyte/textpack)
+* [Zingg](https://github.com/zinggAI/zingg)
+* [PolyFuzz](https://github.com/MaartenGr/PolyFuzz)
 * [String2String](https://github.com/stanfordnlp/string2string)
+* [String Grouper](https://github.com/Bergvca/string_grouper)
+* [Hlink](https://github.com/ipums/hlink)
 
 ### R
 
+* [Fuzzyjoin](https://github.com/dgrtwo/fuzzyjoin)
+* [FastLink](https://github.com/kosukeimai/fastLink)
 * [Zoomerjoin](https://github.com/beniaminogreen/zoomerjoin)
 * [Reclin2](https://github.com/djvanderlaan/reclin2)
 * [Fedmatch](https://github.com/seunglee98/fedmatch)
-* [FastLink](https://github.com/kosukeimai/fastLink)
-* [Fuzzyjoin](https://github.com/dgrtwo/fuzzyjoin)
+* [Fuzzylink](https://github.com/joeornstein/fuzzylink)
