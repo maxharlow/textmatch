@@ -7,17 +7,17 @@ name = "textmatch"
 version = "1.2.0"
 description = "Find fuzzy matches between datasets."
 readme = "README.md"
-requires-python = "== 3.14.*"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 urls.source = "https://github.com/maxharlow/textmatch"
 authors = [
     {name = "Max Harlow", email = "contact@maxharlow.com"}
 ]
 dependencies = [
-    "polars[pyarrow,pandas] == 1.37.*",
-    "polars-ds == 0.10.*",
+    "polars[pyarrow,pandas] == 2.2.*",
+    "polars-ds == 0.14.*",
     "colorama == 0.4.*",
-    "psutil == 6.1.*",
+    "psutil == 7.2.*",
     "unidecode == 1.4.*",
     "doublemetaphone == 1.2.*",
     "dedupe == 3.0.*"
