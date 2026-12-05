@@ -16,6 +16,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - uses: pdm-project/setup-pdm@v4
+      - run: pdm lock --python "==${{ matrix.python-version }}.*"
       - run: pdm install
       - run: pdm run tests
 
@@ -27,5 +28,6 @@ jobs:
         with:
           python-version: "3.15"
       - uses: pdm-project/setup-pdm@v4
+      - run: pdm lock --python "==3.15.*"
       - run: pdm install
       - run: pdm run typechecker
