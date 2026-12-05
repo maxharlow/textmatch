@@ -393,6 +393,8 @@ def match_compare(
                     case 'jaro-winkler':
                         from .methods import jaro_winkler
                         field_function = jaro_winkler.compare
+                    case _:
+                        raise Exception(f'{field_method}: method does not exist')
             pairs = field_function(pairs, h1, h2, fd)
             field_degrees.append(fd)
         match combiner:
